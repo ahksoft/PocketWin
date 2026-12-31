@@ -32,7 +32,6 @@ public class UsbBridge {
     }
 
     private static final String TAG = "PocketNT-USB";
-    private static final String TAG = "PocketNT-USB";
     public static final int USBIP_PORT = 3240;   // 127.0.0.1 only; guest reaches it as 10.0.2.2 (via NAT)
 
     private static final String ACTION_PERMISSION = "com.pocketnt.app.USB_PERMISSION";

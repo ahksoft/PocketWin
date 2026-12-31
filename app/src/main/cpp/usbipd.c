@@ -322,7 +322,7 @@ static void *acceptor(void *arg)
 }
 
 JNIEXPORT jint JNICALL
-Java_dev_pocketnt_app_UsbBridge_nativeUsbipStart(JNIEnv *env, jobject self, jint port)
+Java_com_pocketnt_app_UsbBridge_nativeUsbipStart(JNIEnv *env, jobject self, jint port)
 {
     (void)env; (void)self;
     if (g_listen >= 0) return 0;
@@ -340,7 +340,7 @@ Java_dev_pocketnt_app_UsbBridge_nativeUsbipStart(JNIEnv *env, jobject self, jint
 }
 
 JNIEXPORT jint JNICALL
-Java_dev_pocketnt_app_UsbBridge_nativeUsbipAdd(JNIEnv *env, jobject self, jint fd, jint busnum, jint devnum, jint vid, jint pid,
+Java_com_pocketnt_app_UsbBridge_nativeUsbipAdd(JNIEnv *env, jobject self, jint fd, jint busnum, jint devnum, jint vid, jint pid,
                                                 jbyteArray desc)
 {
     (void)self;
@@ -364,7 +364,7 @@ Java_dev_pocketnt_app_UsbBridge_nativeUsbipAdd(JNIEnv *env, jobject self, jint f
 }
 
 JNIEXPORT void JNICALL
-Java_dev_pocketnt_app_UsbBridge_nativeUsbipRemove(JNIEnv *env, jobject self, jint slot)
+Java_com_pocketnt_app_UsbBridge_nativeUsbipRemove(JNIEnv *env, jobject self, jint slot)
 {
     (void)env; (void)self;
     if (slot < 0 || slot >= MAX_DEV) return;
@@ -374,7 +374,7 @@ Java_dev_pocketnt_app_UsbBridge_nativeUsbipRemove(JNIEnv *env, jobject self, jin
 }
 
 JNIEXPORT void JNICALL
-Java_dev_pocketnt_app_UsbBridge_nativeUsbipDetach(JNIEnv *env, jobject self, jint slot)
+Java_com_pocketnt_app_UsbBridge_nativeUsbipDetach(JNIEnv *env, jobject self, jint slot)
 {
     (void)env; (void)self;
     // Legacy function name for compatibility
