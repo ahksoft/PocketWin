@@ -8,7 +8,6 @@
 #include <arpa/inet.h>
 #include <errno.h>
 #include <jni.h>
-#include <linux/usbdevice_fs.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <poll.h>
@@ -20,6 +19,46 @@
 #include <sys/socket.h>
 #include <unistd.h>
 #include <android/log.h>
+
+/* Linux usbfs ioctl definitions (from linux/usbdevice_fs.h) - redefined for NDK compatibility */
+#define USBDEVFS_MAXDRIVERNAME 255
+
+#define USBDEVFS_URB_TYPE_CONTROL   0
+#define USBDEVFS_URB_TYPE_ISOCHRONOUS 1
+#define USBDEVFS_URB_TYPE_BULK      2
+#define USBDEVFS_URB_TYPE_INTERRUPT 3
+
+#define USBDEVFS_URB_SHORT_NOT_OK   1
+#define USBDEVFS_URB_ISO_ASAP       2
+#define USBDEVFS_URB_ZERO_PACKET    4
+
+#define USBDEVFS_GET_SPEED          _IOR('U', 130, int)
+#define USBDEVFS_SUBMITURB          _IOW('U', 10, struct usbdevfs_urb)
+#define USBDEVFS_DISCARDURB         _IOW('U', 11, struct usbdevfs_urb)
+#define USBDEVFS_REAPURB            _IOW('U', 12, struct usbdevfs_urb *)
+#define USBDEVFS_REAPURBNDELAY      _IOW('U', 13, struct usbdevfs_urb *)
+#define USBDEVFS_SETINTERFACE       _IOW('U', 14, struct usbdevfs_setinterface)
+#define USBDEVFS_CLAIMINTERFACE     _IOW('U', 15, int)
+#define USBDEVFS_RELEASEINTERFACE   _IOW('U', 16, int)
+
+struct usbdevfs_urb {
+    unsigned char type;
+    unsigned char endpoint;
+    int status;
+    int flags;
+    void *buffer;
+    int buffer_length;
+    int actual_length;
+    int start_frame;
+    int number_of_packets;
+    int error_count;
+    void *usercontext;
+};
+
+struct usbdevfs_setinterface {
+    unsigned int interface;
+    unsigned int altsetting;
+};
 
 #define TAG "PocketNUSB"
 #define LOG(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
@@ -374,13 +413,18 @@ Java_com_pocketnt_app_UsbBridge_nativeUsbipRemove(JNIEnv *env, jobject self, jin
 }
 
 JNIEXPORT void JNICALL
-Java_com_pocketnt_app_UsbBridge_nativeUsbipDetach(JNIEnv *env, jobject self, jint slot)
+Java_com_pocketnt_app_UsbBridge_nativeUsbipRemove(JNIEnv *env, jobject self, jint slot)
 {
     (void)env; (void)self;
-    // Legacy function name for compatibility
-    if (slot >= 0 && slot < MAX_DEV && g_dev[slot].used) {
-        pthread_mutex_lock(&g_lock);
-        g_dev[slot].used = 0;
-        pthread_mutex_unlock(&g_lock);
+    if (slot < 0 || slot >= MAX_DEV) return;
+    pthread_mutex_lock(&g_lock);
+    struct dev *d = &g_dev[slot];
+    if (!d->used) { pthread_mutex_unlock(&g_lock); return; }
+    d->used = 0;
+    int fd = d->fd;
+    pthread_mutex_unlock(&g_lock);
+    if (fd >= 0) {
+        ioctl(fd, USBDEVFS_DISCARDURB, NULL);
+        close(fd);
     }
 }

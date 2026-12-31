@@ -208,17 +208,29 @@ public class UsbBridge {
 
         // Get raw descriptors
         byte[] rawDesc = conn.getRawDescriptors();
-        int busId = d.getDeviceId();  // Simplified; full bus-id would be /dev/bus/usb/B/D
+        // Parse busnum and devnum from device name (/dev/bus/usb/B/D)
+        String devName = d.getDeviceName();
+        int busnum = 1, devnum = d.getDeviceId();
+        if (devName != null && devName.startsWith("/dev/bus/usb/")) {
+            String[] parts = devName.split("/");
+            if (parts.length >= 5) {
+                busnum = Integer.parseInt(parts[3]);
+                devnum = Integer.parseInt(parts[4]);
+            }
+        }
 
         int slot;
         if (usbipMode) {
             // USB/IP mode: add to the USB/IP server
-            slot = nativeUsbipAdd(conn.getFileDescriptor(), busId, d.getProductId(),
+            slot = nativeUsbipAdd(conn.getFileDescriptor(), busnum, devnum,
                     d.getVendorId(), d.getProductId(), rawDesc);
             if (slot >= 0) {
-                // Tell Windows to attach via usbip-win2
-                if (Kernel.guestAgent != null) {
-                    Kernel.guestAgent.attachUsb(String.format("%d-%d", busId, d.getDeviceId()));
+                // Tell Windows to attach via usbip-win2 (if guestAgent is available)
+                try {
+                    java.lang.reflect.Method m = Kernel.class.getDeclaredMethod("guestAgentAttachUsb", String.class);
+                    m.invoke(null, String.format("%d-%d", busnum, devnum));
+                } catch (Exception ignored) {
+                    // guestAgent not available, user must run usbip.exe attach manually
                 }
             }
         } else {
