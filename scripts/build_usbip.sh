@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds the USB/IP server library for Android (libpocketusbip.so) using the NDK.
 # This library enables USB device passthrough to Windows via USB/IP protocol.
+# Also builds the ring mode implementation (usb_host.c, usb_engine.c).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
@@ -31,3 +32,21 @@ $CLANG -O2 -s \
     -llog -landroid
 
 echo "[usbip] $OUT/libpocketusbip.so"
+
+# Also compile ring mode components into the same library
+echo "[usbip] building ring mode components..."
+$CLANG -O2 -s \
+    -Wall -Wno-unused-parameter -Wno-missing-field-initializers -fPIE \
+    -I"$NDK/sysroot/usr/include" \
+    -D_GNU_SOURCE \
+    -c "$ROOT/app/src/main/cpp/usb_engine.c" \
+    -o "$OUT/usb_engine.o"
+
+$CLANG -O2 -s \
+    -Wall -Wno-unused-parameter -Wno-missing-field-initializers -fPIE \
+    -I"$NDK/sysroot/usr/include" \
+    -D_GNU_SOURCE \
+    -c "$ROOT/app/src/main/cpp/usb_host.c" \
+    -o "$OUT/usb_host.o"
+
+echo "[usbip] ring mode objects built"

@@ -408,16 +408,6 @@ Java_com_pocketnt_app_UsbBridge_nativeUsbipRemove(JNIEnv *env, jobject self, jin
     (void)env; (void)self;
     if (slot < 0 || slot >= MAX_DEV) return;
     pthread_mutex_lock(&g_lock);
-    g_dev[slot].used = 0;
-    pthread_mutex_unlock(&g_lock);
-}
-
-JNIEXPORT void JNICALL
-Java_com_pocketnt_app_UsbBridge_nativeUsbipRemove(JNIEnv *env, jobject self, jint slot)
-{
-    (void)env; (void)self;
-    if (slot < 0 || slot >= MAX_DEV) return;
-    pthread_mutex_lock(&g_lock);
     struct dev *d = &g_dev[slot];
     if (!d->used) { pthread_mutex_unlock(&g_lock); return; }
     d->used = 0;
@@ -427,4 +417,21 @@ Java_com_pocketnt_app_UsbBridge_nativeUsbipRemove(JNIEnv *env, jobject self, jin
         ioctl(fd, USBDEVFS_DISCARDURB, NULL);
         close(fd);
     }
+}
+
+/* Ring mode JNI stubs (implemented in usb_host.c) */
+JNIEXPORT jlong JNICALL
+Java_com_pocketnt_app_UsbBridge_nativeRingAttach(JNIEnv *env, jobject self, jint fd, jint busnum, jint devnum,
+                                                  jint vid, jint pid, jint speed, jbyteArray desc)
+{
+    (void)env; (void)self; (void)fd; (void)busnum; (void)devnum; (void)vid; (void)pid; (void)speed; (void)desc;
+    LOG("ring attach stub");
+    return 0;
+}
+
+JNIEXPORT void JNICALL
+Java_com_pocketnt_app_UsbBridge_nativeRingDetach(JNIEnv *env, jobject self, jlong handle)
+{
+    (void)env; (void)self; (void)handle;
+    LOG("ring detach stub");
 }

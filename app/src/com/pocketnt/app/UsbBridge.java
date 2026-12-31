@@ -52,8 +52,12 @@ public class UsbBridge {
         final UsbDevice device;
         final UsbDeviceConnection connection;
         final int slot;
+        final long ringHandle;  // For ring mode
         OpenDevice(UsbDevice d, UsbDeviceConnection c, int s) {
-            this.device = d; this.connection = c; this.slot = s;
+            this.device = d; this.connection = c; this.slot = s; this.ringHandle = 0;
+        }
+        OpenDevice(UsbDevice d, UsbDeviceConnection c, int s, long h) {
+            this.device = d; this.connection = c; this.slot = s; this.ringHandle = h;
         }
     }
 
@@ -236,17 +240,16 @@ public class UsbBridge {
         } else {
             // Ring mode: add via native USB engine
             // This requires a shared memory region initialized by nativeStart(regionBuffer)
-            slot = nativeAttach(conn.getFileDescriptor(), busnum, d.getVendorId(),
-                    d.getProductId(), 3, rawDesc);
+            long handle = nativeRingAttach(conn.getFileDescriptor(), busnum, devnum,
+                    d.getVendorId(), d.getProductId(), 3, rawDesc);
+            if (handle == 0) {
+                Log.w(TAG, "Ring attach failed for device " + d);
+                conn.close();
+                return;
+            }
+            slot = 0; // slot is managed by native side
+            openDevices.put(d.getDeviceName(), new OpenDevice(d, conn, slot, handle));
         }
-
-        if (slot < 0) {
-            Log.w(TAG, "No slot for device " + d + " (errno=" + slot + ")");
-            conn.close();
-            return;
-        }
-
-        openDevices.put(d.getDeviceName(), new OpenDevice(d, conn, slot));
         Log.i(TAG, "Device " + d + " attached in slot " + slot);
     }
 
@@ -258,7 +261,7 @@ public class UsbBridge {
             if (usbipMode) {
                 nativeUsbipRemove(od.slot);
             } else {
-                nativeDetach(od.slot);
+                nativeRingDetach(od.ringHandle);
             }
             // Release and close
             for (int i = 0; i < d.getInterfaceCount(); i++) {
@@ -281,10 +284,11 @@ public class UsbBridge {
     // JNI native methods
     private static native void nativeStart(ByteBuffer region);
     private static native int nativeUsbipStart(int port);
-    private static native int nativeAttach(int fd, int busId, int vid, int pid, int speed, byte[] desc);
     private static native int nativeUsbipAdd(int fd, int busnum, int devnum, int vid, int pid, byte[] desc);
-    private static native void nativeDetach(int slot);
     private static native void nativeUsbipRemove(int slot);
     private static native void nativeCleanup();
     private static native int nativeSlotState(int slot);
+    // Ring mode
+    private static native long nativeRingAttach(int fd, int busnum, int devnum, int vid, int pid, int speed, byte[] desc);
+    private static native void nativeRingDetach(long handle);
 }
