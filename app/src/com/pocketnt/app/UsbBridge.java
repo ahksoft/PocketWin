@@ -236,7 +236,7 @@ public class UsbBridge {
         } else {
             // Ring mode: add via native USB engine
             // This requires a shared memory region initialized by nativeStart(regionBuffer)
-            slot = nativeAttach(conn.getFileDescriptor(), busId, d.getVendorId(),
+            slot = nativeAttach(conn.getFileDescriptor(), busnum, d.getVendorId(),
                     d.getProductId(), 3, rawDesc);
         }
 
