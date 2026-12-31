@@ -20,6 +20,7 @@ import android.hardware.usb.UsbManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.SpannableString;
@@ -43,6 +44,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -52,6 +54,8 @@ public final class MainActivity extends PanelActivity {
     private volatile StartView start;  // over everything while the app starts
     private long firstFrame;
     private volatile boolean seen;       // the desktop, since the session was started
+    private UsbBridge usbBridge;         // USB/IP and Ring mode bridge
+    private volatile boolean usbBridgeReady = false;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -65,6 +69,15 @@ public final class MainActivity extends PanelActivity {
         // (re)imports a pushed rootfs.tar, replacing an installed root.
         boolean reimport = getIntent().getBooleanExtra("import", false) && session.kernel.importTar().isFile();
         session.kernel.tidy();
+
+        // Initialize USB/IP bridge for general USB devices
+        if (session.kernel.installed()) {
+            ByteBuffer region = ByteBuffer.allocateDirect(64 * 1024 * 1024); // 64 MiB ring mode region
+            usbBridge = new UsbBridge(this);
+            usbBridge.start(region);
+            usbBridgeReady = true;
+        }
+
         if (session.kernel.installed() && !reimport) {
             showDesktop();
         } else {
@@ -313,7 +326,12 @@ public final class MainActivity extends PanelActivity {
             matchUpdate();
             matchDriver();
         }
-        if (on && usbLine != null) usbLine.setVisibility(UsbOptical.findDrives(this).isEmpty() ? View.GONE : View.VISIBLE);
+        // Show USB line if any USB devices are connected
+        if (on && usbLine != null) {
+            boolean hasOptical = !UsbOptical.findDrives(this).isEmpty();
+            boolean hasGeneralUsb = usbBridge != null && usbBridge.isEnabled();
+            usbLine.setVisibility((hasOptical || hasGeneralUsb) ? View.VISIBLE : View.GONE);
+        }
         super.showBar(on);
     }
 
